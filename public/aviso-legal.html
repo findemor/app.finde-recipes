@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'" />
+    <link rel="icon" href="./aguacate.svg" />
+    <title>Aviso legal y privacidad · Recetario</title>
+    <style>
+      * { box-sizing: border-box }
+      body { margin: 0; background: #faf9f5; color: #23332a; font: 1rem/1.6 system-ui, sans-serif }
+      main { max-width: 46rem; margin: auto; padding: clamp(1.25rem, 5vw, 3rem) 1.25rem 3rem }
+      a { color: #204d39; text-underline-offset: .18em }
+      .brand { display: inline-flex; gap: .45rem; align-items: center; font: bold 1.5rem Georgia, serif; text-decoration: none }
+      h1, h2 { font-family: Georgia, serif; line-height: 1.18; letter-spacing: -.03em }
+      h1 { font-size: clamp(2rem, 6vw, 2.8rem); margin: .7em 0 .45em }
+      h2 { margin: 1.4em 0 .5em; font-size: 1.4rem }
+      p { margin: .75em 0 }
+      .summary { border-left: .25rem solid #467154; padding: .8rem 1rem; background: #eaf0e6 }
+      footer { border-top: 1px solid #d5d9d2; margin-top: 2rem; padding-top: 1rem; font-size: .9rem }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="./"><img src="./aguacate.svg" width="36" height="36" alt="" />Recetario</a>
+      <h1>Aviso legal y privacidad</h1>
+      <p>
+        Antes apuntaba las recetas en un cuaderno. Recetario es su versión digital, un
+        proyecto de prueba para uso personal y sin fines comerciales.
+      </p>
+      <p class="summary">
+        <strong>Tú controlas tus recetas.</strong> No mantengo una base de datos de usuarios ni
+        copias de sus fichas. No tengo acceso administrativo para leerlas o borrarlas por ti.
+      </p>
+
+      <h2>Cómo se importa una receta</h2>
+      <p>
+        Al pulsar «Importar», Recetario consulta la página elegida y extrae automáticamente la receta
+        para que la revises. No rastrea webs de forma autónoma ni recopila catálogos en masa.
+        Tus fichas no se publican.
+      </p>
+      <p>
+        Respeta las condiciones de cada web. El uso personal no da permiso para copiar cualquier
+        texto o foto. Si dudas, guarda el enlace y escribe tus propias notas.
+      </p>
+
+      <h2 id="privacidad">Dónde se guardan tus datos</h2>
+      <p>
+        <strong>Modo local.</strong> Las recetas, favoritas y semanas quedan en el perfil del navegador,
+        visibles para quien lo use. Para eliminarlas, borra los datos del sitio.
+      </p>
+      <p>
+        <strong>Con Google.</strong> Con tu permiso, la aplicación lee y guarda tus fichas únicamente en la
+        <a href="https://developers.google.com/workspace/drive/api/guides/appdata">carpeta privada de tu Drive</a>.
+        La credencial temporal permanece en memoria hasta cerrar sesión o caducar.
+        Recetario usa los datos de Google solo para estas funciones, conforme a su
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">política de datos y requisitos de uso limitado</a>.
+      </p>
+      <p>
+        Las fichas se conservan hasta que las borres. Abre una ficha para editarla o eliminarla.
+        Las semanas guardadas conservan una copia de sus recetas hasta que elimines esas semanas.
+        En «Mi cuenta» puedes exportarlas todas. Para borrar el recetario de Drive, elimina los datos ocultos de
+        Recetario en «Gestionar aplicaciones» de Drive. Puedes
+        <a href="https://myaccount.google.com/connections">retirar el acceso</a> y borrar tus
+        copias descargadas por separado.
+      </p>
+
+      <h2>Conexiones externas</h2>
+      <p>
+        Recetario no incluye publicidad ni analítica propia. Los proveedores pueden usar cookies
+        y recibir datos técnicos como tu IP.
+      </p>
+      <ul>
+        <li><a href="https://docs.github.com/es/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages</a> registra la IP por seguridad. Al compartir desde el móvil, el alojamiento recibe el enlace o texto. Evita datos privados.</li>
+        <li>El inicio carga el servicio de <a href="https://policies.google.com/privacy?hl=es">Google</a> si está configurado.</li>
+        <li>El importador local o de <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> consulta el enlace sin parámetros ni fragmentos. No archiva la página.</li>
+        <li>Las fotos externas se cargan desde sus servidores de origen.</li>
+      </ul>
+
+      <h2>Autoría y marcas</h2>
+      <p>
+        Textos, fotos y marcas pertenecen a sus titulares. Las menciones identifican fuentes y
+        servicios, sin afiliación ni patrocinio. Las imágenes de ejemplo se generaron para Recetario.
+      </p>
+      <footer><a href="./licencias.txt">Licencias de bibliotecas, iconos y tipografías</a></footer>
+    </main>
+  </body>
+</html>
