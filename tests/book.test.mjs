@@ -12,7 +12,7 @@ import {
   replaceWeek,
   mergeLibrary,
 } from '../src/model.ts'
-import { concise, shared, fromScripts, fromText } from '../src/extract.ts'
+import { concise, shared, fromJson, fromScripts, fromText } from '../src/extract.ts'
 import { approved, scripts } from '../importer.mjs'
 import { Drive } from '../src/storage.ts'
 
@@ -116,6 +116,37 @@ test('Filtros combinados y semana independiente de las favoritas', () => {
   assert.deepEqual(clearWeek([r]), [{ ...r, week: false }])
   assert.equal(pending(r), true)
 })
+test('Importar una ficha JSON valida el formato y conserva la clasificación y los pasos', () => {
+  const { id, favorite, week, ...fields } = {
+    ...empty(),
+    title: 'Arroz con verduras',
+    category: 'Arroces',
+    meals: ['Cena'],
+    minutes: 25,
+    ingredients: ['200 g de arroz'],
+    spices: ['1 pizca de sal'],
+    steps: ['Finalmente, sirve.'],
+    source: 'https://example.com/arroz',
+  }
+  assert.deepEqual(fromJson(JSON.stringify({ ...fields, id, favorite, week })), fields)
+  assert.deepEqual(fromJson('\uFEFF{"title":" Tostada ","spices":[]}'), {
+    title: 'Tostada',
+    spices: [],
+  })
+  for (const [invalid, error] of [
+    ['{"title":', /sintaxis/],
+    ['[]', /una sola receta/],
+    ['{"title":" "}', /title/],
+    ['{"title":"Arroz","steps":[1]}', /steps/],
+    ['{"title":"Arroz","meals":["Lunch"]}', /meals/],
+    ['{"title":"Arroz","category":"Otro"}', /category/],
+    ['{"title":"Arroz","minutes":"30"}', /minutes/],
+    ['{"title":"Arroz","photo":"javascript:alert(1)"}', /photo/],
+  ]) {
+    assert.throws(() => fromJson(invalid), error)
+  }
+})
+
 test('Copia de seguridad valida identificadores y enlaces', () => {
   const r = { ...empty(), title: 'Ejemplo' }
   assert.deepEqual(readBook(JSON.stringify([r])), [r])

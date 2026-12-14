@@ -899,6 +899,11 @@ textarea {
 .import textarea {
   margin: 12px 0;
 }
+.jsonActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .editor .actions {
   justify-content: space-between;
 }

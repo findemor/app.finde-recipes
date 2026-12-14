@@ -1,7 +1,16 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowDownToLine, Check, ChevronDown, Link2, NotebookPen, Trash2 } from 'lucide-react'
+import {
+  ArrowDownToLine,
+  Check,
+  ChevronDown,
+  FileJson,
+  Link2,
+  NotebookPen,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { categories, meals, photoUrl, webUrl, type Recipe } from './model'
-import { concise, fromScripts, fromText } from './extract'
+import { concise, fromJson, fromScripts, fromText } from './extract'
 
 const split = (s: string) =>
   s
@@ -30,7 +39,8 @@ export function Editor({
     steps: initial.steps.join('\n'),
   })
   const [paste, setPaste] = useState(text)
-  const [loading, wait] = useState(false)
+  const [json, setJson] = useState('')
+  const [loading, wait] = useState<'url' | 'json' | null>(null)
   const [message, setMessage] = useState('')
   const messageRef = useRef<HTMLParagraphElement>(null)
   function report(text: string) {
@@ -54,6 +64,22 @@ export function Editor({
     }))
     report('Revisa las cantidades, las especias y los pasos antes de guardar.')
   }
+  function fillFromJson(input: string) {
+    try {
+      const { ingredients, spices, steps, ...fields } = fromJson(input)
+      set((current) => ({
+        ...current,
+        ...fields,
+        ingredients: ingredients?.join('\n') ?? current.ingredients,
+        spices: spices?.join('\n') ?? current.spices,
+        steps: steps?.join('\n') ?? current.steps,
+      }))
+      if (steps !== undefined) keep('')
+      report('Ficha rellenada desde el JSON. Revísala antes de guardar.')
+    } catch (error) {
+      report(error instanceof Error ? error.message : 'No se pudo importar el JSON.')
+    }
+  }
   async function extract() {
     const url = webUrl(draft.source)
     if (!url) return report('Introduce un enlace https válido.')
@@ -61,7 +87,7 @@ export function Editor({
     const endpoint = import.meta.env.VITE_IMPORT_URL || (local ? './_import' : '')
     if (!endpoint)
       return report('Importador sin configurar. Pega el texto o guarda el enlace para después.')
-    wait(true)
+    wait('url')
     try {
       const page = new URL(url)
       page.search = ''
@@ -78,7 +104,7 @@ export function Editor({
     } catch {
       report('No he podido leer esta página. Puedes pegar el texto o guardar solo el enlace.')
     } finally {
-      wait(false)
+      wait(null)
     }
   }
   function save(e: FormEvent) {
@@ -115,7 +141,7 @@ export function Editor({
   return (
     <form className="editor" onSubmit={save}>
       <h2>{existing ? 'Editar receta' : 'Nueva receta'}</h2>
-      <fieldset disabled={busy || loading}>
+      <fieldset disabled={busy || loading !== null}>
         <div className="import">
           <label>
             <span>
@@ -131,7 +157,7 @@ export function Editor({
                 placeholder="https://…"
               />
               <button type="button" className="green" onClick={extract}>
-                {loading ? 'Leyendo…' : 'Importar'}
+                {loading === 'url' ? 'Leyendo…' : 'Importar'}
               </button>
             </div>
           </label>
@@ -159,6 +185,55 @@ export function Editor({
               <ArrowDownToLine />
               Rellenar ficha
             </button>
+          </details>
+          <details>
+            <summary>
+              <FileJson />
+              Importar receta en JSON <ChevronDown />
+            </summary>
+            <textarea
+              aria-label="JSON de la receta"
+              rows={5}
+              value={json}
+              onChange={(e) => setJson(e.target.value)}
+              placeholder={
+                '{\n  "title": "Arroz con verduras",\n  "ingredients": ["200 g de arroz"],\n  "steps": ["Cuece el arroz."]\n}'
+              }
+            />
+            <div className="jsonActions">
+              <button
+                type="button"
+                className="soft"
+                disabled={!json.trim()}
+                onClick={() => fillFromJson(json)}
+              >
+                <ArrowDownToLine />
+                Rellenar desde JSON
+              </button>
+              <label className="soft upload">
+                <Upload />
+                {loading === 'json' ? 'Leyendo JSON…' : 'Abrir archivo JSON'}
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!file) return
+                    wait('json')
+                    try {
+                      const input = await file.text()
+                      setJson(input)
+                      fillFromJson(input)
+                    } catch {
+                      report('No se pudo leer el archivo JSON.')
+                    } finally {
+                      wait(null)
+                    }
+                  }}
+                />
+              </label>
+            </div>
           </details>
         </div>
         {message && (

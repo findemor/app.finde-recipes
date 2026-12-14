@@ -14,7 +14,7 @@ Consulta el [aviso legal y de privacidad](public/aviso-legal.html) y las [licenc
 
 Con Node.js 24, ejecuta `npm ci` y `npm run dev`. Abre [localhost:5173](http://localhost:5173). En PowerShell se puede usar `npm.cmd` si la política de ejecución bloquea el archivo ps1. El servidor de desarrollo solo acepta importaciones desde el propio localhost.
 
-- Pulsa **Usar en este navegador**. El cat?logo empieza vac?o. Desde **Mi cuenta** puedes descargar un JSON e importar copias. Al abrir un recetario anterior se retiran los ejemplos originales del cat?logo y de las semanas guardadas. Se conservan las recetas personales y los ejemplos personalizados. La restauración agrega identificadores nuevos y conserva las fichas ya presentes.
+- Pulsa **Usar en este navegador**. El catálogo empieza vacío. Desde **Mi cuenta** puedes descargar un JSON e importar copias. Al abrir un recetario anterior se retiran los ejemplos originales del catálogo y de las semanas guardadas. Se conservan las recetas personales y los ejemplos personalizados. La restauración agrega identificadores nuevos y conserva las fichas ya presentes.
 - Prueba **Añadir receta → Importar** con [este enlace de Directo al Paladar](https://www.directoalpaladar.com/recetas-de-legumbres-y-verduras/como-elaborar-hummus-receta). Revisa la ficha, selecciona los momentos y guarda. Para probar la recepción de un enlace en el ordenador, [abre esta simulación de Compartir](http://localhost:5173/?text=https%3A%2F%2Fwww.directoalpaladar.com%2Frecetas-de-legumbres-y-verduras%2Fcomo-elaborar-hummus-receta).
 - Si el sitio no es compatible, pega el texto con el título en la primera línea, los encabezados «Ingredientes», «Especias» (opcional) y «Preparación» y un elemento por línea. También puedes guardar solo el enlace. La ficha quedará marcada como pendiente.
 - Puedes buscar por nombre, ingredientes o especias. En los desplegables **Ingrediente** y **Momento** puedes marcar varias opciones. Cada receta debe coincidir con al menos una opción de cada filtro activo. El corazón guarda favoritas y el calendario añade el plato a **Mi semana**.
@@ -63,6 +63,37 @@ La web incluye `aviso-legal.html`, accesible antes de iniciar sesión. Si config
 2. En **Settings → Pages → Build and deployment** elige **GitHub Actions**. Define las variables en **Settings → Secrets and variables → Actions → Variables**. El flujo valida las propuestas de cambio, compila y publica `dist` en cada actualización de main. Se puede lanzar manualmente tras cambiar variables. No se incluyen los recetarios de los usuarios en la compilación.
 3. Para importar enlaces en la web publicada configura el Worker que se explica abajo. Sin él siguen disponibles el guardado de enlaces, la entrada manual y el análisis de texto pegado.
 4. Abre la web HTTPS en Chrome para Android y elige **Instalar aplicación**. Desde una receta pulsa **Compartir → Recetario**. Elige la cuenta de Google o el almacenamiento local. Pulsa **Importar**, revisa la ficha y guarda. El [destino de Compartir](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target) depende del navegador y la instalación. Si no aparece, copia el enlace y pégalo en Añadir receta. El enlace compartido llega en la URL de una petición GET al alojamiento. Evita compartir enlaces privados o con tokens.
+
+## Importar una receta en JSON
+
+En **Añadir receta → Importar receta en JSON**, pega el contenido y pulsa **Rellenar desde JSON** o elige **Abrir archivo JSON**. Revisa la ficha y pulsa **Guardar receta**. El JSON se lee en el navegador.
+
+El formato es un objeto por receta. Copia este ejemplo y sustituye los valores por los de tu receta.
+
+```json
+{
+  "title": "Arroz con verduras",
+  "source": "https://example.com/arroz-con-verduras",
+  "photo": "https://example.com/arroz-con-verduras.jpg",
+  "category": "Arroces",
+  "meals": ["Comida", "Cena"],
+  "minutes": 30,
+  "ingredients": ["200 g de arroz", "1 zanahoria", "1 calabacín"],
+  "spices": ["1 pizca de sal", "½ cucharadita de comino"],
+  "steps": ["Cuece el arroz durante 18 minutos.", "Saltea las verduras y mézclalas con el arroz."]
+}
+```
+
+| Campo | Formato |
+| --- | --- |
+| `title` | Nombre de la receta. Es el único campo obligatorio. |
+| `ingredients`, `spices`, `steps` | Listas de textos. Escribe un ingrediente, una especia o un paso en cada elemento, en una sola línea. Se respeta el orden de los pasos. |
+| `category` | `Legumbres`, `Pasta`, `Verduras`, `Arroces`, `Huevos`, `Dulces` u `Otros`. |
+| `meals` | Lista que puede incluir `Desayuno`, `Comida`, `Cena`, `Postre` y `Otro`. |
+| `minutes` | Número entero de 0 a 99999. Usa `0` si no conoces el tiempo. |
+| `source`, `photo` | URL HTTPS de la receta o de su foto. Usa `""` para dejar el campo vacío. |
+
+Los campos omitidos conservan el valor que ya ves en el editor. Usa `[]` para vaciar una lista. Recetario gestiona el identificador, las favoritas y «Mi semana». Para importar una copia de todo el recetario, usa **Mi cuenta → Copia de seguridad → Importar**.
 
 ## Importador de páginas
 

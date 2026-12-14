@@ -107,6 +107,42 @@ try {
   await count(6)
   await page.getByRole('searchbox').fill('hummus')
   await count(1)
+  await page.getByLabel('Añadir receta').click()
+  await page.getByText('Importar receta en JSON', { exact: true }).click()
+  const json = page.getByLabel('JSON de la receta')
+  await json.fill('{"title":"Borrador"')
+  await btn('Rellenar desde JSON').click()
+  await page.getByText('El JSON tiene un error de sintaxis.', { exact: false }).waitFor()
+  const name = page.getByLabel('Nombre', { exact: true })
+  assert.equal(await name.inputValue(), '')
+  await json.fill('{"title":"Probar JSON","steps":["Finalmente, sirve."]}')
+  await btn('Rellenar desde JSON').click()
+  assert.equal(await name.inputValue(), 'Probar JSON')
+  assert.equal(
+    await page.getByPlaceholder('Un paso por línea', { exact: true }).inputValue(),
+    'Finalmente, sirve.',
+  )
+  await page.getByLabel('Abrir archivo JSON').setInputFiles({
+    name: 'receta.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        title: 'Arroz de archivo',
+        ingredients: ['200 g de arroz'],
+        spices: ['Sal'],
+        category: 'Arroces',
+        meals: ['Cena'],
+        minutes: 20,
+      }),
+    ),
+  })
+  await page.waitForFunction(
+    () => document.querySelector('input[placeholder="Nombre del plato"]').value === 'Arroz de archivo',
+  )
+  await btn('Guardar receta').click()
+  await page.getByRole('searchbox').fill('Arroz de archivo')
+  await page.getByText('Arroz de archivo', { exact: true }).waitFor()
+  await count(1)
   assert.deepEqual(errors, [])
   console.log('Catálogo, semana, favoritas, detalle, captura, edición y persistencia correctos.')
 } finally {

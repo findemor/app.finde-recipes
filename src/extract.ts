@@ -1,5 +1,5 @@
 import { decodeHTML } from 'entities'
-import { categories, fold, webUrl, type Recipe } from './model.ts'
+import { categories, fold, meals, webUrl, type Recipe } from './model.ts'
 
 const spice =
   /\b(sal|pimienta|pimenton|comino|curcuma|canela|oregano|nuez moscada|albahaca|perejil|romero|tomillo|laurel|azafran|curry|jengibre|clavo|cilantro|eneldo|chile|cayena|ajo en polvo|vainilla|menta|cardamomo|especias|guindilla|chili)\b/
@@ -157,6 +157,63 @@ export function fromText(input: string): Partial<Recipe> {
     category: classify(title, ingredients),
   }
 }
+
+export function fromJson(input: string) {
+  let value: unknown
+  try {
+    value = JSON.parse(input.replace(/^\uFEFF/, ''))
+  } catch {
+    throw Error('El JSON tiene un error de sintaxis. Comprueba las comillas y las comas.')
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw Error('El JSON debe contener un objeto con una sola receta.')
+
+  const data = value as Record<string, unknown>
+  if (typeof data.title !== 'string' || !data.title.trim())
+    throw Error('El campo "title" debe contener el nombre de la receta.')
+  const recipe: Partial<Omit<Recipe, 'id' | 'favorite' | 'week'>> & { title: string } = {
+    title: data.title.trim(),
+  }
+  for (const field of ['ingredients', 'spices', 'steps', 'meals'] as const) {
+    const list = data[field]
+    if (list === undefined) continue
+    if (
+      !Array.isArray(list) ||
+      list.some((item) => typeof item !== 'string' || !item.trim() || /[\r\n]/.test(item))
+    )
+      throw Error(`El campo "${field}" debe ser una lista de textos, con una sola línea por elemento.`)
+    const items = list.map((item) => item.trim())
+    if (field === 'meals' && items.some((item) => !meals.includes(item)))
+      throw Error(`El campo "meals" admite ${meals.join(', ')}.`)
+    recipe[field] = field === 'meals' ? [...new Set(items)] : items
+  }
+  if (data.category !== undefined) {
+    if (typeof data.category !== 'string' || !categories.includes(data.category.trim()))
+      throw Error(`El campo "category" admite ${categories.join(', ')}.`)
+    recipe.category = data.category.trim()
+  }
+  if (data.minutes !== undefined) {
+    if (
+      typeof data.minutes !== 'number' ||
+      !Number.isInteger(data.minutes) ||
+      data.minutes < 0 ||
+      data.minutes > 99999
+    )
+      throw Error('El campo "minutes" debe ser un número entero entre 0 y 99999.')
+    recipe.minutes = data.minutes
+  }
+  for (const field of ['source', 'photo'] as const) {
+    const value = data[field]
+    if (value === undefined) continue
+    if (typeof value !== 'string')
+      throw Error(`El campo "${field}" debe ser una URL HTTPS o una cadena vacía.`)
+    const url = webUrl(value.trim())
+    if (value.trim() && !url) throw Error(`El campo "${field}" debe ser una URL HTTPS sin credenciales.`)
+    recipe[field] = url
+  }
+  return recipe
+}
+
 export function shared(search: string) {
   const params = new URLSearchParams(search)
   const text = params.get('text') || ''
