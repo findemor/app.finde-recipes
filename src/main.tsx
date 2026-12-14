@@ -37,7 +37,7 @@ import {
   type Recipe,
   type Library,
 } from './model'
-import { type Drive, initialBook, key, localSave, readCleanLibrary } from './storage'
+import { type Drive, DriveConflict, initialBook, key, localSave, readCleanLibrary } from './storage'
 import { Login, type Session } from './Login'
 import { shared } from './extract'
 import { Editor } from './Editor'
@@ -274,7 +274,8 @@ function Catalog({ session, logout }: { session: Session; logout: (expired?: boo
   )
   const [draft, setDraft] = useState(received)
   const [busy, working] = useState(false),
-    [error, fail] = useState('')
+    [error, fail] = useState<string | DriveConflict>('')
+  const [editorSync, setEditorSync] = useState<'updated' | 'copy'>()
   const [notice, notify] = useState<{ text: string; undo?: Recipe[] }>()
   useEffect(() => {
     if (drive) return
@@ -318,6 +319,7 @@ function Catalog({ session, logout }: { session: Session; logout: (expired?: boo
   function close() {
     show(null)
     fail('')
+    setEditorSync(undefined)
   }
   async function run(action: () => Promise<void>) {
     if (busy) return
@@ -328,7 +330,8 @@ function Catalog({ session, logout }: { session: Session; logout: (expired?: boo
       await action()
     } catch (e) {
       if (drive?.expired) return logout(true)
-      fail(e instanceof Error ? e.message : 'No se pudo guardar.')
+      if (e instanceof DriveConflict) fail(e)
+      else fail(e instanceof Error ? e.message : 'No se pudo guardar.')
     } finally {
       working(false)
     }
@@ -344,10 +347,37 @@ function Catalog({ session, logout }: { session: Session; logout: (expired?: boo
   function save(recipes: Recipe[], done?: () => void) {
     return persist({ recipes, weeks }, done)
   }
+  function saveRecipe(recipe: Recipe) {
+    const replace = current && editorSync !== 'copy'
+    const next = replace
+      ? book.map((item) =>
+          item.id === recipe.id ? { ...recipe, week: item.week, favorite: item.favorite } : item,
+        )
+      : [
+          editorSync === 'copy'
+            ? { ...recipe, id: crypto.randomUUID(), week: false, favorite: false }
+            : recipe,
+          ...book,
+        ]
+    return save(next, () => {
+      close()
+      if (!replace) navigate(0)
+      notify({ text: drive ? 'Receta guardada en Drive' : 'Receta guardada en este navegador' })
+    })
+  }
   function refreshDrive() {
     if (!drive) return
     return run(async () => {
-      setLibrary(await drive.read())
+      const updated = await drive.read()
+      setLibrary(updated)
+      if (popup === 'editor') {
+        const remote = updated.recipes.find((recipe) => recipe.id === draft.id)
+        const baseline =
+          current && remote ? { ...current, week: remote.week, favorite: remote.favorite } : current
+        const changed = JSON.stringify(baseline) !== JSON.stringify(remote)
+        setEditorSync(changed || editorSync === 'copy' ? 'copy' : 'updated')
+        return
+      }
       navigate(0)
       close()
     })
@@ -400,7 +430,17 @@ function Catalog({ session, logout }: { session: Session; logout: (expired?: boo
   }
   const warning = error && (
     <div role="alert">
-      {error}
+      {error instanceof DriveConflict ? (
+        <div>
+          {error.message}
+          <button type="button" className="plain syncDrive" disabled={busy} onClick={refreshDrive}>
+            <RefreshCw />
+            {popup === 'editor' ? 'Actualizar y conservar borrador' : 'Actualizar desde Drive'}
+          </button>
+        </div>
+      ) : (
+        error
+      )}
       <button className="plain" aria-label="Descartar aviso" onClick={() => fail('')}>
         <X />
       </button>
@@ -613,21 +653,11 @@ function Catalog({ session, logout }: { session: Session; logout: (expired?: boo
             <>
               <Editor
                 initial={draft}
-                existing={!!current}
+                existing={!!current && editorSync !== 'copy'}
+                sync={editorSync}
                 busy={busy}
                 text={draft.id === received.id ? incoming?.text || '' : ''}
-                onSave={(recipe) =>
-                  save(
-                    current ? book.map((r) => (r.id === recipe.id ? recipe : r)) : [recipe, ...book],
-                    () => {
-                      close()
-                      if (!current) navigate(0)
-                      notify({
-                        text: drive ? 'Receta guardada en Drive' : 'Receta guardada en este navegador',
-                      })
-                    },
-                  )
-                }
+                onSave={saveRecipe}
                 onRemove={() =>
                   save(
                     book.filter((r) => r.id !== draft.id),

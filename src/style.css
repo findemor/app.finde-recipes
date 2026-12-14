@@ -927,6 +927,13 @@ textarea {
   margin: 0;
   padding-right: 70px;
 }
+.syncDrive {
+  display: flex;
+  margin-top: 6px;
+  white-space: normal;
+  text-align: left;
+  min-height: 40px;
+}
 .upload {
   position: relative;
   overflow: hidden;

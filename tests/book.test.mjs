@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   categories,
   empty,
@@ -14,7 +15,7 @@ import {
 } from '../src/model.ts'
 import { concise, shared, fromJson, fromScripts, fromText } from '../src/extract.ts'
 import { approved, scripts } from '../importer.mjs'
-import { Drive } from '../src/storage.ts'
+import { Drive, DriveConflict } from '../src/storage.ts'
 
 test('El catálogo acepta las copias anteriores sin reactivar categorías retiradas', () => {
   const recipes = ['Carnes', 'Pescados'].map((category) => ({
@@ -187,6 +188,35 @@ test('Semanas independientes, restauración de recetas y copias anteriores', () 
   ])
     assert.throws(() => readLibrary(JSON.stringify({ recipes: [], weeks })))
 })
+test('Drive admite altas consecutivas aunque el índice se retrase o cambie la versión', async (t) => {
+  const drive = new Drive('simulated-token')
+  let raw
+  let writes = 0
+  let downloads = 0
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (opts.method === 'POST' || opts.method === 'PATCH') {
+      assert.equal(opts.method, writes === 0 ? 'POST' : 'PATCH')
+      raw = writes === 0 ? opts.body.split('\r\n\r\n')[2].split('\r\n')[0] : opts.body
+      writes++
+      return Response.json({ id: 'a', version: String(writes * 2) })
+    }
+    if (url.endsWith('alt=media')) {
+      downloads++
+      return new Response(raw)
+    }
+    if (writes < 2) return Response.json({ files: [] })
+    const sha256Checksum = createHash('sha256').update(raw).digest('hex')
+    return Response.json({ files: [{ id: 'a', version: String(writes * 2 + 1), sha256Checksum }] })
+  })
+  const book = await drive.read()
+  for (const title of ['Café', 'Tortilla', 'Sopa']) {
+    book.recipes.push({ ...empty(), title })
+    await drive.save(book)
+  }
+  assert.equal(writes, 3)
+  assert.equal(downloads, 1)
+  assert.deepEqual(JSON.parse(raw), book)
+})
 test('Drive separa sesiones, crea en appDataFolder y detecta cambios previos', async (t) => {
   const recipes = [{ ...empty(), title: 'Privada', week: true }]
   const list = { recipes, weeks: [saveWeek('Semana de prueba', recipes)] }
@@ -204,7 +234,7 @@ test('Drive separa sesiones, crea en appDataFolder y detecta cambios previos', a
     assert.equal(opts.method, undefined)
     if (url.endsWith('alt=media')) {
       assert.ok(mine)
-      return Response.json(list)
+      return Response.json(version === 1 ? list : { ...list, weeks: [] })
     }
     return Response.json({ files: mine && version ? [{ id: 'privada', version: String(version) }] : [] })
   })
@@ -216,7 +246,7 @@ test('Drive separa sesiones, crea en appDataFolder y detecta cambios previos', a
   assert.deepEqual(await a.read(), list)
   version++
   const remote = await a.folderFile()
-  assert.deepEqual(JSON.parse(await remote.data.text()), list)
+  assert.deepEqual(JSON.parse(await remote.data.text()), { ...list, weeks: [] })
   assert.equal(await b.folderFile(), null)
-  await assert.rejects(a.save({ recipes: [], weeks: [] }), /otro dispositivo/)
+  await assert.rejects(a.save({ recipes: [], weeks: [] }), DriveConflict)
 })

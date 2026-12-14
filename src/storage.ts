@@ -111,9 +111,14 @@ export function signIn(clientId: string) {
 const api = 'https://www.googleapis.com/drive/v3/files'
 const upload = 'https://www.googleapis.com/upload/drive/v3/files'
 const filename = 'recetario-v1.json'
-type Meta = { id: string; version: string }
+type Meta = { id: string; sha256Checksum?: string }
+export class DriveConflict extends Error {
+  constructor() {
+    super('El recetario ha cambiado en Drive. Actualízalo antes de guardar.')
+  }
+}
 export class Drive {
-  private file?: Meta
+  #file?: { id: string; checksum: string }
   #token: string
   #controller = new AbortController()
   readonly expiresAt: number
@@ -127,7 +132,7 @@ export class Drive {
   close() {
     this.#token = ''
     this.#controller.abort()
-    this.file = undefined
+    this.#file = undefined
   }
   private async request(url: string, options: RequestInit = {}) {
     if (this.expired) throw Error('La sesión ha caducado.')
@@ -140,6 +145,7 @@ export class Drive {
       signal: AbortSignal.any([this.#controller.signal, AbortSignal.timeout(20000)]),
     })
     if (resp.status === 401) this.close()
+    if (resp.status === 404) throw new DriveConflict()
     if (!resp.ok)
       throw Error(
         resp.status === 401
@@ -152,17 +158,17 @@ export class Drive {
     const params = new URLSearchParams({
       spaces: 'appDataFolder',
       q: "name = '" + filename + "' and trashed = false",
-      fields: 'nextPageToken,files(id,version)',
+      fields: 'nextPageToken,files(id,sha256Checksum)',
     })
     const data = await (await this.request(api + '?' + params)).json()
     if (data.files.length > 1 || data.nextPageToken)
       throw Error('Hay varias copias del recetario en Drive. Se ha detenido la escritura.')
     return data.files[0]
   }
-  private contents(file: Meta) {
+  private contents(file: { id: string }) {
     return this.request(api + '/' + encodeURIComponent(file.id) + '?alt=media')
   }
-  // Inspect the remote file without changing the version used for conflict detection.
+  // Inspect the remote file without changing the snapshot used for conflict detection.
   async folderFile() {
     const file = await this.latest()
     if (!file) return null
@@ -171,26 +177,39 @@ export class Drive {
   }
   async read(): Promise<Library> {
     const file = await this.latest()
-    const book = file
-      ? await readCleanLibrary(await (await this.contents(file)).text())
-      : { recipes: [], weeks: [] }
-    this.file = file
+    if (!file) {
+      this.#file = undefined
+      return { recipes: [], weeks: [] }
+    }
+    const raw = await (await this.contents(file)).text()
+    const book = await readCleanLibrary(raw)
+    this.#file = { id: file.id, checksum: await digest(raw) }
     return book
   }
   async save(book: Library) {
     const body = JSON.stringify(book)
     if (new Blob([body]).size > 4800000)
       throw Error('El recetario supera el límite de 4,8 MB. Usa enlaces para las fotos.')
+    const previous = this.#file
     const current = await this.latest()
-    if (current?.id !== this.file?.id || current?.version !== this.file?.version)
-      throw Error('Hay cambios en otro dispositivo. Actualiza desde tu cuenta antes de guardar.')
+    if (current && current.id !== previous?.id) throw new DriveConflict()
+    // Drive can increment version for metadata changes. If the list is stale or lacks
+    // a checksum, check the actual file by ID before deciding whether to overwrite it.
+    if (previous && current?.sha256Checksum !== previous.checksum) {
+      const raw = await (await this.contents(previous)).text()
+      if ((await digest(raw)) !== previous.checksum) throw new DriveConflict()
+    }
+    const checksum = await digest(body)
     let result
-    if (current) {
-      result = await this.request(upload + '/' + current.id + '?uploadType=media&fields=id,version', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      })
+    if (previous) {
+      result = await this.request(
+        upload + '/' + encodeURIComponent(previous.id) + '?uploadType=media&fields=id',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+        },
+      )
     } else {
       const boundary = crypto.randomUUID()
       const meta = JSON.stringify({
@@ -199,12 +218,14 @@ export class Drive {
         mimeType: 'application/json',
       })
       const part = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
-      result = await this.request(upload + '?uploadType=multipart&fields=id,version', {
+      result = await this.request(upload + '?uploadType=multipart&fields=id', {
         method: 'POST',
         headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
         body: part + meta + '\r\n' + part + body + '\r\n--' + boundary + '--',
       })
     }
-    this.file = await result.json()
+    const { id } = await result.json()
+    if (!id) throw Error('Drive no ha confirmado el guardado. Actualiza el recetario.')
+    this.#file = { id, checksum }
   }
 }

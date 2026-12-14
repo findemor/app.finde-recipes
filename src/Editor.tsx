@@ -21,6 +21,7 @@ export function Editor({
   initial,
   text,
   existing,
+  sync,
   onSave,
   onRemove,
   busy,
@@ -28,6 +29,7 @@ export function Editor({
   initial: Recipe
   text: string
   existing: boolean
+  sync?: 'updated' | 'copy'
   onSave: (r: Recipe) => void
   onRemove: () => void
   busy: boolean
@@ -308,10 +310,19 @@ export function Editor({
             Restaurar pasos sin resumir
           </button>
         )}
+        {sync === 'updated' && (
+          <p role="status">Recetario actualizado. Ya puedes guardar el borrador.</p>
+        )}
+        {sync === 'copy' && (
+          <p role="alert">
+            Esta receta se modificó o se eliminó en Drive. Puedes guardar tu borrador como una receta
+            nueva.
+          </p>
+        )}
         <div className="actions">
           <button className="green" type="submit">
             <Check />
-            Guardar receta
+            {sync === 'copy' ? 'Guardar como copia' : 'Guardar receta'}
           </button>
           {existing && (
             <button type="button" className="danger" onClick={() => (confirm ? onRemove() : ask(true))}>

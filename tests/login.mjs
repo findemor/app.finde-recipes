@@ -20,6 +20,8 @@ try {
   const google = page.getByRole('button', { name: 'Continuar con Google' })
   let calls = 0
   let emptyFolder = false
+  let version = 1
+  let firstBook = [{ ...empty(), title: 'Receta primera' }]
   let importRequest
   await page.route('**/*', async (route) => {
     const req = route.request()
@@ -56,8 +58,17 @@ try {
     const id = token?.split(' ')[1]
     if (!id) return route.abort()
     if (url.searchParams.get('spaces') === 'appDataFolder')
-      return route.fulfill({ json: { files: emptyFolder ? [] : [{ id, version: '1' }] } })
+      return route.fulfill({ json: { files: emptyFolder ? [] : [{ id, version: String(version) }] } })
     if (!url.pathname.endsWith('/' + id)) errors.push('Cruce de sesiones')
+    if (id === 'primera') {
+      if (req.method() === 'PATCH') {
+        firstBook = req.postDataJSON()
+        // A server-side metadata update increments the version after the upload.
+        version += 2
+        return route.fulfill({ json: { id, version: String(version - 1) } })
+      }
+      return route.fulfill({ json: firstBook })
+    }
     return route.fulfill({ json: [{ ...empty(), title: 'Receta ' + id }] })
   })
   await page.goto(origin)
@@ -105,6 +116,46 @@ try {
   assert.equal(await link.count(), 0)
   emptyFolder = false
   await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  const name = page.getByLabel('Nombre', { exact: true })
+  const save = page.getByRole('button', { name: 'Guardar receta', exact: true })
+  const refresh = page.getByRole('button', { name: 'Actualizar y conservar borrador' })
+  for (const title of ['Segunda ficha', 'Tercera ficha']) {
+    await page.getByLabel('Añadir receta').click()
+    await name.fill(title)
+    await save.click()
+    await page.getByText(title, { exact: true }).waitFor()
+  }
+  assert.equal(firstBook.recipes.length, 3)
+  await page.setViewportSize({ width: 360, height: 760 })
+  await page.getByLabel('Añadir receta').click()
+  await name.fill('Mi borrador')
+  version++
+  firstBook.recipes.unshift({ ...empty(), title: 'Desde el móvil' })
+  await save.click()
+  await refresh.click()
+  await page.getByText(/Recetario actualizado/).waitFor()
+  assert.equal(await name.inputValue(), 'Mi borrador')
+  await save.click()
+  await page.getByText('Mi borrador', { exact: true }).waitFor()
+  await page.getByText('Desde el móvil', { exact: true }).waitFor()
+  assert.equal(firstBook.recipes.length, 5)
+  await page.locator('article .open').first().click()
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  await name.fill('Mi edición')
+  version++
+  firstBook.recipes[0].title = 'Edición remota'
+  await save.click()
+  await refresh.click()
+  await page.getByRole('button', { name: 'Guardar como copia' }).click()
+  await page.getByText('Mi edición', { exact: true }).waitFor()
+  assert.deepEqual(
+    firstBook.recipes.slice(0, 2).map((r) => r.title),
+    ['Mi edición', 'Edición remota'],
+  )
+  assert.notEqual(firstBook.recipes[0].id, firstBook.recipes[1].id)
+  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0])
+  await page.getByLabel('Mi cuenta').click()
   await page.getByText('Cerrar sesión').click()
   await google.waitFor()
   assert.equal(await page.locator('article').count(), 0)
